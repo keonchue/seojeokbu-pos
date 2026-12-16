@@ -2020,24 +2020,12 @@ function salePrice(b) {
 /* ---------- 카탈로그 연동 ----------
    손님용 카탈로그(keonchue.github.io/seojeokbu-catalog)는 책마다 번호가 있다. 앱 책에 그 번호(catalogNo)를
    이어 두면, 이어진 책들의 정가 · 할인율만 Firestore public/catalog 에 써 두고 카탈로그가 그걸 읽는다.
-   이 문서는 누구나 읽을 수 있으므로 재고 · 원가 · 매출은 절대 넣지 않는다.
-   카탈로그에 없는 새 책은 「카탈로그에 올리기」를 체크하면 catalogSec(카탈로그 분류)이 생기고 번호도 저절로 붙는다.
-   그런 책만 이름 · 분류까지 같이 내보낸다 (books.csv 에 줄이 없어 카탈로그가 이름을 모르므로). */
+   이 문서는 누구나 읽을 수 있으므로 재고 · 원가 · 제목 같은 건 절대 넣지 않는다. */
 const CATALOG_CSV = 'https://keonchue.github.io/seojeokbu-catalog/books.csv';
 function catNoOf(b) {
   const s = String(b && b.catalogNo != null ? b.catalogNo : '').trim();
   return /^\d+$/.test(s) && +s > 0 ? +s : 0;
 }
-/* 카탈로그 분류 — 카탈로그 index.html 의 DATA.sections 키와 같아야 한다 */
-const CATALOG_SECS = [['kgg', '개역개정 성경'], ['esv', 'ESV 한영 성경'], ['kids-bible', '어린이 성경'],
-  ['khg', '개역한글 성경'], ['snb', '새번역, 현대인, 대조 성경'], ['eng', '한영, 영어 성경'],
-  ['kids-books', '어린이 도서'], ['books', '일반 도서'], ['hymn', '찬송가, 기타']];
-const catalogSecOf = b => CATALOG_SECS.some(([k]) => k === (b && b.catalogSec)) ? b.catalogSec : '';
-/* 앱 카테고리로 카탈로그 분류를 미리 골라 준다 (등록 · 수정 창에서 바꿀 수 있다) */
-const catalogSecFor = cat => ({ '성경 - 개역개정': 'kgg', '성경 - 개역한글': 'khg', '성경 - 한영/영어': 'eng',
-  '성경 - 어린이': 'kids-bible', '어린이': 'kids-books', '일반': 'books' })[cat] || 'hymn';
-/* 체크해서 올리는 책의 번호는 1001 부터 — books.csv 에 손으로 적는 번호와 겹치지 않게 */
-const nextCatalogNo = list => Math.max(1000, ...list.map(catNoOf)) + 1;
 /* books 는 만든 순서라 같은 번호가 둘이면 먼저 만든 책이 이긴다 (수정 · 연결 창에서 겹치지 않게 막는다) */
 function catalogItems(list) {
   const out = {};
@@ -2045,14 +2033,12 @@ function catalogItems(list) {
     const no = catNoOf(b);
     if (!no || isShipping(b) || out[no]) return;
     out[no] = { price: b.price || 0, salePct: promoPct(b) };
-    // 절판한 책은 이름을 빼서 카탈로그에서 내린다 (카탈로그는 이름 없는 새 번호를 무시한다)
-    if (catalogSecOf(b) && !b.discontinued) Object.assign(out[no], { name: shownTitle(b), sec: catalogSecOf(b) });
   });
   return out;
 }
 function catalogKey(items) {
   return JSON.stringify(Object.keys(items || {}).map(Number).sort((a, b) => a - b)
-    .map(no => [no, items[no].price, items[no].salePct, items[no].name || '', items[no].sec || '']));
+    .map(no => [no, items[no].price, items[no].salePct]));
 }
 /* 오프라인이던 기기가 옛 캐시로 덮어쓰지 않게: 서버에서 온 목록이고 보낼 쓰기가 없을 때만.
    lastKey 가 null 이면 공개 문서를 아직 못 읽은 것이라 기다린다 ('' 은 문서가 없음) */
@@ -4852,42 +4838,6 @@ function confirmModal({ title, warn, keyword, okLabel, onOk }) {
   setTimeout(() => word.focus(), 60);
 }
 
-/* 「카탈로그에 올리기」 칸 — 등록·수정 모달 공용. 이미 카탈로그에 있는 책(번호만 이어진 책)은 번호 칸을 쓴다 */
-function catalogShowField(b) {
-  const sec = catalogSecOf(b);
-  return `<label class="chkline"><input type="checkbox" id="mCatShow"${sec ? ' checked' : ''}> 카탈로그에 올리기</label>
-    <p class="desc" style="margin:-4px 0 14px">체크하면 손님용 카탈로그에 이 책의 이름·가격·할인이 바로 보입니다.</p>
-    <div class="field" id="mCatSecBox"${sec ? '' : ' hidden'}><label>카탈로그 분류</label>
-      <select id="mCatSec">${CATALOG_SECS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>
-      <p class="desc" id="mCatDup" style="margin:6px 0 0" hidden></p></div>`;
-}
-function wireCatalogShow(b) {
-  const chk = $('mCatShow'), sel = $('mCatSec');
-  if (!chk) return;
-  let picked = !!catalogSecOf(b), rows = null;
-  sel.value = catalogSecOf(b) || catalogSecFor($('mCat').value);
-  // 이미 카탈로그에 있는 책을 또 올리면 두 번 보인다 — 비슷한 책이 있으면 알려만 준다
-  const warnDup = async () => {
-    if (!chk.checked || catalogSecOf(b)) { $('mCatDup').hidden = true; return; }
-    try {
-      if (!rows) rows = parseCatalogRows(await fetch(CATALOG_CSV, { cache: 'no-store' }).then(r => r.ok ? r.text() : ''));
-    } catch (e) { return; }
-    if (!chk.isConnected) return;   // 읽는 사이에 창을 닫음
-    const r = rows.find(x => suggestCatalogMatch(x, [{ id: 'x', title: $('mTitle').value }]));
-    const el = $('mCatDup');
-    el.hidden = !r || !chk.checked;
-    if (r) el.textContent = `카탈로그에 이미 비슷한 책이 있습니다: ${r.no}번 ${r.name}${r.color ? ` (${r.color})` : ''}. 같은 책이면 체크를 풀고 설정 → 카탈로그 연결에서 이어 주세요.`;
-  };
-  chk.onchange = () => {
-    $('mCatSecBox').hidden = !chk.checked;
-    if ($('mCatNoBox')) $('mCatNoBox').hidden = chk.checked;
-    warnDup();
-  };
-  sel.onchange = () => { picked = true; };
-  $('mCat').addEventListener('change', () => { if (!picked) sel.value = catalogSecFor($('mCat').value); });
-  $('mTitle').addEventListener('change', warnDup);
-}
-
 /* 카테고리 <select> — 등록·수정 모달 공용 */
 function catSelect(cur = '기타') {
   return `<select id="mCat">${CATS.map(c =>
@@ -4911,13 +4861,11 @@ function addBookModal() {
       <div class="field"><label>안전재고 (권)</label><input id="mSafety" inputmode="numeric" placeholder="0"></div>
     </div>
     <div class="field"><label>거래처 (선택)</label><input id="mSupplier" placeholder="예) 성서원, 교보문고"></div>
-    ${catalogShowField(null)}
     <div class="modal-actions">
       <button class="btn ghost" id="mCancel">취소</button>
       <button class="btn green" id="mSave">등록</button>
     </div>`);
   $('mCancel').onclick = closeModal;
-  wireCatalogShow(null);
 
   /* 판매가 ↔ 입고단가 ↔ 할인률 서로 맞춰 주기.
      이 가게는 정가와 입고단가가 원래 같고, 대량 매입으로 받는 할인만큼이 이익이다.
@@ -4978,10 +4926,8 @@ function addBookModal() {
       return;
     }
     const ref = doc(booksCol);
-    const show = $('mCatShow').checked && !isShipping({ title });
     setDoc(ref, {
       title, price, stock, sold: 0,
-      ...(show ? { catalogSec: $('mCatSec').value, catalogNo: nextCatalogNo(books) } : {}),
       category: $('mCat').value,
       cost: isNaN(cost) ? null : cost,
       safety: isNaN(safety) ? 0 : safety,
@@ -5093,8 +5039,7 @@ function editBookModal(b) {
       <div class="field"><label>안전재고 (권)</label><input id="mSafety" inputmode="numeric" value="${safetyOf(b)}"></div>
     </div>
     <div class="field"><label>거래처 (선택)</label><input id="mSupplier" value="${esc(b.supplier || '')}" placeholder="예) 성서원"></div>
-    ${ship ? '' : `${catNoOf(b) && !catalogSecOf(b) ? '' : catalogShowField(b)}
-    <div class="field" id="mCatNoBox"${catalogSecOf(b) ? ' hidden' : ''}><label>카탈로그 번호 (이미 카탈로그에 있는 책)</label><input id="mCatNo" inputmode="numeric" value="${catalogSecOf(b) ? '' : catNoOf(b) || ''}" placeholder="손님용 카탈로그의 책 번호">
+    ${ship ? '' : `<div class="field"><label>카탈로그 번호 (선택)</label><input id="mCatNo" inputmode="numeric" value="${catNoOf(b) || ''}" placeholder="손님용 카탈로그의 책 번호">
       <p class="desc" style="margin:4px 0 0">적어 두면 이 책의 가격·할인이 손님용 카탈로그에 바로 보입니다.</p></div>`}
     <label class="chkline"><input type="checkbox" id="mDead"${b.discontinued ? ' checked' : ''}>
       절판 — 더 이상 들이지 않는 책</label>
@@ -5106,7 +5051,6 @@ function editBookModal(b) {
       <button class="btn primary" id="mSave">저장</button>
     </div>`);
   $('mCancel').onclick = closeModal;
-  wireCatalogShow(b);
   $('mSave').onclick = () => {
     const title = $('mTitle').value.trim();
     const price = parseInt(digits($('mPrice').value), 10);
@@ -5119,12 +5063,8 @@ function editBookModal(b) {
     const category = $('mCat').value;
     const supplier = $('mSupplier').value.trim() || null;
     const dead = $('mDead').checked;
-    // 올리기 체크 → 쓰던 번호(없으면 새 번호), 아니면 적은 번호
-    const show = !!$('mCatShow') && $('mCatShow').checked;
-    const catSec = show ? $('mCatSec').value : null;
-    const catNo = show ? ((catalogSecOf(b) && catNoOf(b)) || nextCatalogNo(books))
-      : $('mCatNo') ? (catNoOf({ catalogNo: $('mCatNo').value }) || null) : (catNoOf(b) || null);
-    if (!show && $('mCatNo') && $('mCatNo').value.trim() && !catNo) { toast('카탈로그 번호는 1 이상의 숫자로 적어 주세요.', 'bad'); return; }
+    const catNo = $('mCatNo') ? (catNoOf({ catalogNo: $('mCatNo').value }) || null) : (catNoOf(b) || null);
+    if ($('mCatNo') && $('mCatNo').value.trim() && !catNo) { toast('카탈로그 번호는 1 이상의 숫자로 적어 주세요.', 'bad'); return; }
     const catOwner = catNo && books.find(o => o.id !== b.id && catNoOf(o) === catNo);
     if (catOwner) { toast(`카탈로그 ${catNo}번은 이미 「${catOwner.title}」에 이어져 있습니다.`, 'bad'); return; }
     const oldName = sheetTitle(b), newName = `[${sheetCat(category)}] ${title}`;
@@ -5140,7 +5080,7 @@ function editBookModal(b) {
       cost: isNaN(cost) ? null : cost,
       safety: isNaN(safety) ? 0 : safety,
       discontinued: dead,
-      catalogNo: catNo, catalogSec: catSec,
+      catalogNo: catNo,
     }).catch(e => { console.error(e); toast('저장 실패 · 연결 확인', 'bad'); });
 
     /* 이름이나 분류가 바뀌면 시트에 적힐 제품명('[분류] 제목')이 바뀐다. 원장 제품명 칸은
@@ -5895,7 +5835,7 @@ async function catalogLinkModal() {
     if (!changes.length) { toast('바뀐 연결이 없습니다.'); return; }
     $('clSave').disabled = true;
     try {
-      await runBatched(changes, (batch, c) => batch.update(doc(booksCol, c.b.id), { catalogNo: c.next || null, catalogSec: null }));
+      await runBatched(changes, (batch, c) => batch.update(doc(booksCol, c.b.id), { catalogNo: c.next || null }));
       writeLogs(changes.map(c => ({ bookId: c.b.id, title: c.b.title, reason: '카탈로그 연결', field: 'catalogNo',
         note: `${c.now || '없음'} → ${c.next || '없음'}` })));
       toast(`${changes.length}권의 카탈로그 연결을 저장했습니다.`, 'good');

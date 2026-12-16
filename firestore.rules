@@ -41,7 +41,7 @@ service cloud.firestore {
       allow read, write: if isStore();
     }
 
-    // 카탈로그 웹사이트(손님용)가 읽는 가격표 — 번호별 정가·할인율만 들어 있다
+    // 카탈로그 웹사이트(손님용)가 읽는 가격표 — 번호별 정가·할인율, 「카탈로그에 올리기」 책은 이름·분류까지
     // (재고·원가·매출은 이 문서에 넣지 않는다. 앱 index.html 의 catalogItems 참고)
     match /public/catalog {
       allow read: if true;

@@ -9,12 +9,13 @@ import vm from 'vm';
 import { grabFrom, indexSrc } from './grab-index.mjs';
 
 const src = indexSrc();
-const NAMES = ['isShipping', 'promoPct', 'catNoOf', 'catalogItems', 'catalogKey', 'shouldPublish',
+const NAMES = ['isShipping', 'promoPct', 'catNoOf', 'CATS', 'BIBLE_SUBS', 'bibleSub', 'catOf', 'TITLE_CAT_PREFIX', 'shownTitle',
+  'CATALOG_SECS', 'catalogSecOf', 'catalogSecFor', 'nextCatalogNo', 'catalogNoDup', 'catalogItems', 'catalogKey', 'shouldPublish',
   'parseCatalogRows', 'suggestCatalogMatch'];
 const ctx = vm.createContext({ console });
 vm.runInContext(NAMES.map(n => grabFrom(src, n)).join('\n') +
   `\n;globalThis.__api = { ${NAMES.join(', ')} };`, ctx);
-const { catNoOf, catalogItems, catalogKey, shouldPublish, parseCatalogRows, suggestCatalogMatch } = ctx.__api;
+const { CATS, CATALOG_SECS, catalogSecFor, nextCatalogNo, catalogNoDup, catNoOf, catalogItems, catalogKey, shouldPublish, parseCatalogRows, suggestCatalogMatch } = ctx.__api;
 
 let fails = 0;
 const eq = (name, got, want) => {
@@ -37,6 +38,20 @@ const list = [
   { id: 'e', title: '라', price: 1000 },
 ];
 eq('catalogItems: 번호별 정가·할인율만', catalogItems(list), { 1: { price: 45000, salePct: 0 }, 12: { price: 155000, salePct: 50 } });
+
+// 「카탈로그에 올리기」 책만 이름 · 분류가 나간다
+const shown = { id: 'n', title: '개역개정 새 성경 (블랙)', category: '성경 - 개역개정', price: 50000, catalogNo: 1001, catalogSec: 'kgg', stock: 9, cost: 1 };
+eq('올리기: 이름 · 분류까지 (재고 · 원가는 안 나감)', catalogItems([shown]), { 1001: { price: 50000, salePct: 0, name: '새 성경 (블랙)', sec: 'kgg' } });
+eq('올리기: 절판이면 이름이 빠져 카탈로그에서 내려간다', catalogItems([{ ...shown, discontinued: true }]), { 1001: { price: 50000, salePct: 0 } });
+eq('올리기: 모르는 분류면 이름이 안 나간다', catalogItems([{ ...shown, catalogSec: 'zzz' }]), { 1001: { price: 50000, salePct: 0 } });
+eq('올리기: 이름이 바뀌면 다시 쓴다', catalogKey(catalogItems([shown])) === catalogKey(catalogItems([{ ...shown, title: '딴 이름' }])), false);
+eq('nextCatalogNo: 처음은 1001', nextCatalogNo([{ catalogNo: 28 }, {}]), 1001);
+eq('nextCatalogNo: 그다음 번호', nextCatalogNo([{ catalogNo: 1004 }, { catalogNo: 2 }]), 1005);
+const two = [{ ...shown, id: 'p' }, { ...shown, id: 'q' }];
+eq('catalogNoDup: 나중에 만든 책', catalogNoDup(two).id, 'q');
+eq('catalogNoDup: 안 겹치면 없음', catalogNoDup([two[0], { ...two[1], catalogNo: 1002 }]) === undefined, true);
+eq('catalogNoDup: 손으로 이은 책은 안 건드린다', catalogNoDup([{ id: 'a', catalogNo: 5 }, { id: 'b', catalogNo: 5 }]) === undefined, true);
+eq('catalogSecFor: 모든 카테고리가 있는 분류로 간다', CATS.filter(c => !CATALOG_SECS.some(([k]) => k === catalogSecFor(c))), []);
 
 // catalogKey — 순서가 달라도 같은 내용이면 같은 문자열
 const k1 = catalogKey({ 12: { price: 1, salePct: 0 }, 1: { price: 2, salePct: 0 } });

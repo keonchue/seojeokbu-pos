@@ -37,14 +37,19 @@ const list = [
   { id: 'd', title: '택배비', price: 0, catalogNo: 3 },
   { id: 'e', title: '라', price: 1000 },
 ];
-eq('catalogItems: 번호별 정가·할인율만', catalogItems(list), { 1: { price: 45000, salePct: 0 }, 12: { price: 155000, salePct: 50 } });
+eq('catalogItems: 번호별 정가·할인율만', catalogItems(list), { 1: { price: 45000, salePct: 0, soldOut: false }, 12: { price: 155000, salePct: 50, soldOut: false } });
 
 // 「카탈로그에 올리기」 책만 이름 · 분류가 나간다
 const shown = { id: 'n', title: '개역개정 새 성경 (블랙)', category: '성경 - 개역개정', price: 50000, catalogNo: 1001, catalogSec: 'kgg', stock: 9, cost: 1 };
-eq('올리기: 이름 · 분류까지 (재고 · 원가는 안 나감)', catalogItems([shown]), { 1001: { price: 50000, salePct: 0, name: '새 성경 (블랙)', sec: 'kgg' } });
-eq('올리기: 절판이면 이름이 빠져 카탈로그에서 내려간다', catalogItems([{ ...shown, discontinued: true }]), { 1001: { price: 50000, salePct: 0 } });
-eq('올리기: 모르는 분류면 이름이 안 나간다', catalogItems([{ ...shown, catalogSec: 'zzz' }]), { 1001: { price: 50000, salePct: 0 } });
+eq('올리기: 이름 · 분류까지 (재고 · 원가는 안 나감)', catalogItems([shown]), { 1001: { price: 50000, salePct: 0, soldOut: false, name: '새 성경 (블랙)', sec: 'kgg' } });
+eq('올리기: 절판이면 이름이 빠져 카탈로그에서 내려간다', catalogItems([{ ...shown, discontinued: true }]), { 1001: { price: 50000, salePct: 0, soldOut: false } });
+eq('올리기: 모르는 분류면 이름이 안 나간다', catalogItems([{ ...shown, catalogSec: 'zzz' }]), { 1001: { price: 50000, salePct: 0, soldOut: false } });
 eq('올리기: 이름이 바뀌면 다시 쓴다', catalogKey(catalogItems([shown])) === catalogKey(catalogItems([{ ...shown, title: '딴 이름' }])), false);
+const so = stock => catalogItems([{ id: 's', title: '가', price: 1, catalogNo: 2, stock }]);
+eq('품절: 재고 0 이하면 true', [so(0), so(-1), so(1)].map(x => x[2].soldOut), [true, true, false]);
+eq('품절: 수량만 바뀌면 다시 쓰지 않는다 (5 → 4)', catalogKey(so(5)) === catalogKey(so(4)), true);
+eq('품절: 1 → 0 이면 다시 쓴다', catalogKey(so(1)) === catalogKey(so(0)), false);
+eq('품절: 예전 가격표(품절 칸 없음)는 다시 쓴다', catalogKey({ 2: { price: 1, salePct: 0 } }) === catalogKey(so(1)), false);
 eq('nextCatalogNo: 처음은 1001', nextCatalogNo([{ catalogNo: 28 }, {}]), 1001);
 eq('nextCatalogNo: 그다음 번호', nextCatalogNo([{ catalogNo: 1004 }, { catalogNo: 2 }]), 1005);
 const two = [{ ...shown, id: 'p' }, { ...shown, id: 'q' }];

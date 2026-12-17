@@ -2020,7 +2020,7 @@ function salePrice(b) {
 /* ---------- 카탈로그 연동 ----------
    손님용 카탈로그(keonchue.github.io/seojeokbu-catalog)는 책마다 번호가 있다. 앱 책에 그 번호(catalogNo)를
    이어 두면, 이어진 책들의 정가 · 할인율만 Firestore public/catalog 에 써 두고 카탈로그가 그걸 읽는다.
-   이 문서는 누구나 읽을 수 있으므로 재고 · 원가 · 매출은 절대 넣지 않는다.
+   이 문서는 누구나 읽을 수 있으므로 재고 수량 · 원가 · 매출은 절대 넣지 않는다. 품절인지(soldOut)만 알린다.
    카탈로그에 없는 새 책은 「카탈로그에 올리기」를 체크하면 catalogSec(카탈로그 분류)이 생기고 번호도 저절로 붙는다.
    그런 책만 이름 · 분류까지 같이 내보낸다 (books.csv 에 줄이 없어 카탈로그가 이름을 모르므로). */
 const CATALOG_CSV = 'https://keonchue.github.io/seojeokbu-catalog/books.csv';
@@ -2047,7 +2047,8 @@ function catalogItems(list) {
   list.forEach(b => {
     const no = catNoOf(b);
     if (!no || isShipping(b) || out[no]) return;
-    out[no] = { price: b.price || 0, salePct: promoPct(b) };
+    // 품절은 실제 재고로 본다 — 결제대기로 잠깐 잡힌 책까지 품절로 알리지 않게
+    out[no] = { price: b.price || 0, salePct: promoPct(b), soldOut: Number(b.stock) <= 0 };
     // 절판한 책은 이름을 빼서 카탈로그에서 내린다 (카탈로그는 이름 없는 새 번호를 무시한다)
     if (catalogSecOf(b) && !b.discontinued) Object.assign(out[no], { name: shownTitle(b), sec: catalogSecOf(b) });
   });
@@ -2055,7 +2056,7 @@ function catalogItems(list) {
 }
 function catalogKey(items) {
   return JSON.stringify(Object.keys(items || {}).map(Number).sort((a, b) => a - b)
-    .map(no => [no, items[no].price, items[no].salePct, items[no].name || '', items[no].sec || '']));
+    .map(no => [no, items[no].price, items[no].salePct, items[no].name || '', items[no].sec || '', items[no].soldOut ?? null]));
 }
 /* 오프라인이던 기기가 옛 캐시로 덮어쓰지 않게: 서버에서 온 목록이고 보낼 쓰기가 없을 때만.
    lastKey 가 null 이면 공개 문서를 아직 못 읽은 것이라 기다린다 ('' 은 문서가 없음) */
@@ -4865,10 +4866,11 @@ function confirmModal({ title, warn, keyword, okLabel, onOk }) {
 
 /* 「카탈로그에 올리기」 칸 — 등록·수정 모달 공용. 이미 카탈로그에 있는 책(번호만 이어진 책)은 번호 칸을 쓴다 */
 function catalogShowField(b) {
-  const sec = catalogSecOf(b);
-  return `<label class="chkline"><input type="checkbox" id="mCatShow"${sec ? ' checked' : ''}> 카탈로그에 올리기</label>
-    <p class="desc" style="margin:-4px 0 14px">체크하면 손님용 카탈로그에 이 책의 이름·가격·할인이 바로 보입니다.</p>
-    <div class="field" id="mCatSecBox"${sec ? '' : ' hidden'}><label>카탈로그 분류</label>
+  // 새 책(b 없음)은 처음부터 체크해 둔다 — 등록할 때 깜빡해서 카탈로그에서 빠지지 않게 (2026-12-17 운영자 요청)
+  const on = !b || !!catalogSecOf(b);
+  return `<label class="chkline"><input type="checkbox" id="mCatShow"${on ? ' checked' : ''}> 카탈로그에 올리기</label>
+    <p class="desc" style="margin:-4px 0 14px">체크하면 손님용 카탈로그에 이 책의 이름·가격·할인·품절이 바로 보입니다. 손님에게 안 보일 책이면 체크를 푸세요.</p>
+    <div class="field" id="mCatSecBox"${on ? '' : ' hidden'}><label>카탈로그 분류</label>
       <select id="mCatSec">${CATALOG_SECS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>
       <p class="desc" id="mCatDup" style="margin:6px 0 0" hidden></p></div>`;
 }

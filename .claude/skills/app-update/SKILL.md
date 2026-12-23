@@ -16,8 +16,8 @@ description: 서적부 POS 앱(index.html 등)을 고치고 실제 앱에 올리
 4. **고친다.** 필요한 만큼만. 시트로 가는 일이면:
    - `APP_PAY_VALUES` · `APP_KIND_VALUES` · `tests/sheet-contract.mjs` 도 고친다.
    - `Code.gs` 를 고쳤으면 버전 두 개를 올리고, 시험용 시트에 새 버전 배포를 부탁한다 (`docs/운영/시험용-시트.md`).
-   - `node tests/sheet-contract.mjs` 를 돌린다. 환경변수가 없거나 실패하면 **여기서 멈춘다.** 시험을 건너뛰고 커밋하지 않는다.
-5. **눈으로 확인.** `node preview/serve.mjs` 로 미리보기를 열어 고친 화면을 채림 님과 같이 본다.
+   - `node tests/sheet-contract.mjs` 를 돌린다. 환경변수가 없거나 실패하면 **여기서 멈춘다.** 시험을 건너뛰고 커밋하지 않는다. `SHEET_TEST_DRY=1` 은 통과가 아니다.
+5. **눈으로 확인.** `node preview/build.mjs` 와 `node preview/build.mjs main` 으로 전 · 후 미리보기를 만든 뒤 `node preview/serve.mjs` 로 열어 고친 화면을 채림 님과 같이 본다.
 6. **리뷰.** `/code-review` 를 돌린다. 맞는 지적은 고치고 (최대 2번), 동의하지 않는 건 이유를 쉬운 말로 알린다.
 7. **커밋.** `git diff` 로 이번에 고친 것만 있는지 보고, 무엇을 왜 바꿨는지 한국어로 적어 커밋한다.
 8. **실제 반영 순서를 정한다** (CLAUDE.md "실제 반영 순서"). 보통은 받는 쪽부터: 실제 시트 드롭다운(3번에서 이미 했어야 한다) → 실제 Apps Script 새 버전 → 앱 push.

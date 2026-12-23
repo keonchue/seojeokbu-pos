@@ -19,7 +19,8 @@
 
 ## 비밀값
 
-- 가게 계정 비밀번호, 시험용 시트 웹앱 주소 · 토큰, 스프레드시트 ID 는 저장소 · 문서 · 커밋 메시지 · 화면 출력에 적지 않는다.
+- 가게 계정 비밀번호, 시험용 시트 웹앱 주소 · 토큰, 스프레드시트 ID, 이메일 주소, **손님 이름 · 연락처**는 저장소 · 문서 · 커밋 메시지 · 화면 출력에 적지 않는다.
+  시트 줄을 예로 들 때는 손님 이름을 `(손님 이름)` 으로 바꿔 적는다.
   이 저장소는 공개다. 값은 환경변수(`SHEET_TEST_URL` · `SHEET_TEST_TOKEN`)나 채림 님이 따로 가진 쪽지에만 있다.
 - 실제 앱 화면은 가게 계정으로 로그인해야 보인다. Claude 가 로그인하지 않는다. 화면 확인이 필요하면 `preview/` 의 미리보기를 쓰거나 채림 님께 봐 달라고 한다.
 
@@ -38,7 +39,9 @@
 
 - `apps-script/Code.gs`, 또는 `index.html` 에서 시트로 가는 줄을 만드는 코드(sheetRecords · sheetMethod ·
   stockRecord · adjustRecord · flushSheet 등)를 고치면, 커밋 전에 **시험용 시트**로 계약 시험을 통과시킨다:
-  `node tests/sheet-contract.mjs` (환경변수 `SHEET_TEST_URL` · `SHEET_TEST_TOKEN` 필요 — 없으면 멈추고 채림 님께 쪽지 값을 넣어 달라고 한다).
+  `node tests/sheet-contract.mjs` (환경변수 `SHEET_TEST_URL` · `SHEET_TEST_TOKEN` 필요).
+  `SHEET_TEST_DRY=1` 로 돌린 것은 줄 모양만 보는 것이라 **시험 통과가 아니다.**
+  넘기기 2단계 전에는 채림 님 시험용 시트가 아직 없다. 환경변수가 없으면 시트로 가는 코드는 **고치지 않고 멈춘다.** 토큰을 대화창에 붙여 달라고 하지 않는다.
 - `Code.gs` 를 고쳤으면 `MIRROR_VERSION` 과 `index.html` 의 `SHEET_MIRROR_VERSION` 을 같이 올리고,
   시험용 시트의 Apps Script 에 같은 코드를 새 버전으로 배포해 달라고 채림 님께 먼저 부탁한다 (버전이 다르면 시험이 멈춘다).
   시험이 통과한 뒤에 실제 시트 배포를 부탁한다. 배포 화면에서 누를 곳을 한 단계씩 알려 준다.

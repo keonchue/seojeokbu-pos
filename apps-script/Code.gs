@@ -62,7 +62,7 @@
 /* 이 파일을 고칠 때마다 이 값을 올린다 (그리고 index.html 의 SHEET_MIRROR_VERSION 도 같이).
    앱이 두 값을 비교해서 '새 배포를 안 했다'를 스스로 알려준다.
    주소창에 /exec 를 그대로 열어봐도 지금 배포된 버전이 보인다. */
-var MIRROR_VERSION = '2026-11-03a';
+var MIRROR_VERSION = '2026-12-26a';
 
 // ── 원본 원장. 앱이 거래를 쓰는 곳은 여기 하나뿐이다 (새 책 줄만 재고관리에도) ──
 var LEDGER_TAB = '입출고기록';
@@ -1461,7 +1461,13 @@ function 반복줄_정리_(really) {
 
    처음 한 번: Apps Script 편집기에서 '점검_트리거_설치' 실행 → 권한 승인(메일 보내기 포함).
    바로 시험: '점검_지금_해보기' (문제가 없어도 결과를 메일로 보낸다). */
-var ALERT_EMAIL = 'keonchue@gmail.com';
+/* 점검 메일은 이 스크립트를 돌리는 계정(= 점검_트리거_설치 를 실행한 사람)에게 간다.
+   예전에는 주소를 여기 박아 두었는데, 저장소가 공개라 주소가 드러나고 관리자가 바뀌면 코드를 고쳐야 했다. */
+function alertEmail_() {
+  var e = Session.getEffectiveUser().getEmail();
+  if (!e) throw new Error('점검 메일을 받을 주소를 못 찾았습니다. 스크립트 주인 계정으로 점검_트리거_설치 를 다시 실행해 주세요.');
+  return e;
+}
 var HEARTBEAT_KEY = 'APP_HEARTBEAT';
 var REJECT_SHEET = '_거절기록';
 
@@ -1495,11 +1501,12 @@ function logRejected(ss, key, msg) {
 }
 
 function 점검_트리거_설치() {
+  var to = alertEmail_();   // 받을 주소를 못 찾으면 트리거를 만들기 전에 멈춘다
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === '매일_점검') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('매일_점검').timeBased().everyDays(1).atHour(9).create();
-  Logger.log('매일 오전 9시쯤 점검합니다. 문제가 있을 때만 ' + ALERT_EMAIL + ' 로 메일을 보냅니다.');
+  Logger.log('매일 오전 9시쯤 점검합니다. 문제가 있을 때만 ' + to + ' 로 메일을 보냅니다.');
 }
 function 점검_지금_해보기() { sendHealthMail_(true); }
 function 매일_점검() { sendHealthMail_(false); }
@@ -1515,7 +1522,7 @@ function sendHealthMail_(always) {
   var body = (problems.length ? problems.map(function (p, i) { return (i + 1) + '. ' + p; }).join('\n\n')
                               : '원장 · 드롭다운 · 앱 전송 모두 정상입니다.') +
     '\n\n— ' + ss.getName() + '\n' + ss.getUrl() + '\n스크립트 버전 ' + MIRROR_VERSION;
-  MailApp.sendEmail(ALERT_EMAIL, subject, body);
+  MailApp.sendEmail(alertEmail_(), subject, body);
 }
 
 /* 점검 항목. 사람이 읽을 문장 목록을 돌려준다 (없으면 빈 배열). */

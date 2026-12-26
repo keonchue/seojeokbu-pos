@@ -18,6 +18,10 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { grabFrom } from './grab-index.mjs';
 
+// 가게는 한국 시간으로 날짜를 적는다. 시험을 돌리는 컴퓨터의 시간대가 다르면(예: 해외)
+// 시험 줄 날짜가 하루 밀려 '시험 날짜 줄 0' 으로 실패하므로, 한국 시간으로 고정한다 (2026-12-26).
+process.env.TZ = 'Asia/Seoul';
+
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const URL_ = process.env.SHEET_TEST_URL, TOKEN = process.env.SHEET_TEST_TOKEN;
 const DRY = !!process.env.SHEET_TEST_DRY;
